@@ -1,6 +1,6 @@
-# 3D Models
+# 3D House Model
 
-A collection of interactive 3D model demos built for the web.
+A standalone interactive 3D house built from primitives with Three.js. The scene includes an architectural shell, gabled roof, porch, windows, doors, chimney, driveway, landscaping, fence, and day/night lighting.
 
 ## Getting Started
 
@@ -18,13 +18,11 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
-## Projects
+## Run with Vite
 
-Add each demo to its own directory with a short description, entry file, and preview image or link.
+```bash
+npm install
+npm run dev
+```
 
-## Development
-
-- Keep demo assets organized in each project's `assets/` directory.
-- Prefer optimized, reusable 3D formats such as `.glb` or `.gltf`.
-- Document required dependencies and controls for every demo.
-- Test interactions and rendering in a current desktop and mobile browser.
+Use `npm run build` to create a production build.
