@@ -2,6 +2,14 @@
 
 A standalone interactive 3D house built from primitives with Three.js. The scene includes an architectural shell, gabled roof, porch, windows, doors, chimney, driveway, landscaping, fence, and day/night lighting.
 
+## Interactive features
+
+- Guided exterior, porch, and garden camera views
+- Animated, clickable front door
+- Projected architectural hotspots with feature descriptions
+- Day and night rendering with warm emissive and bloom lighting
+- Smooth camera transitions, turntable mode, and fullscreen view
+
 ## Getting Started
 
 ```bash

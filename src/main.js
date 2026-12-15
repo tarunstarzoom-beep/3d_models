@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import './style.css';
 
 const canvas = document.querySelector('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -18,6 +21,16 @@ scene.fog = new THREE.Fog(0xdceaf1, 34, 72);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 150);
 const defaultCameraPosition = new THREE.Vector3(18, 13, 22);
 camera.position.copy(defaultCameraPosition);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.12,
+  0.6,
+  0.82
+);
+composer.addPass(bloomPass);
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -49,7 +62,11 @@ const mats = {
   plasterWarm: new THREE.MeshStandardMaterial({ color: 0xf2ede1, roughness: 0.82 }),
   stone: new THREE.MeshStandardMaterial({ color: 0x8b8173, roughness: 0.92 }),
   stoneDark: new THREE.MeshStandardMaterial({ color: 0x625d54, roughness: 0.95 }),
-  roof: new THREE.MeshStandardMaterial({ color: 0x383d40, roughness: 0.78 }),
+  roof: new THREE.MeshStandardMaterial({
+    color: 0x383d40,
+    roughness: 0.78,
+    side: THREE.DoubleSide,
+  }),
   roofEdge: new THREE.MeshStandardMaterial({ color: 0x25282a, roughness: 0.84 }),
   trim: new THREE.MeshStandardMaterial({ color: 0xf7f4ea, roughness: 0.58 }),
   door: new THREE.MeshStandardMaterial({ color: 0x3d5c58, roughness: 0.58 }),
@@ -186,7 +203,11 @@ createWindow(0, 7.55, 4.31, 1.55, 1.25);
 
 // Front door and porch
 box([2.15, 3.25, 0.16], mats.trim, [0.55, 2.36, 4.35], null, house);
-box([1.72, 2.82, 0.18], mats.door, [0.55, 2.28, 4.46], null, house);
+const frontDoor = new THREE.Group();
+frontDoor.position.set(-0.31, 2.28, 4.46);
+house.add(frontDoor);
+const doorPanel = box([1.72, 2.82, 0.18], mats.door, [0.86, 0, 0], null, frontDoor);
+doorPanel.userData.interactiveDoor = true;
 box([0.09, 2.82, 0.22], mats.wood, [-0.31, 2.28, 4.52], null, house);
 box([0.09, 2.82, 0.22], mats.wood, [1.41, 2.28, 4.52], null, house);
 box([0.44, 0.44, 0.08], mats.glass, [0.55, 2.95, 4.58], null, house);
@@ -301,10 +322,164 @@ nightLights.push(
 nightLights[3].position.set(-0.85, 3.4, 5.2);
 nightLights[4].position.set(1.95, 3.4, 5.2);
 
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let doorOpen = false;
+
+canvas.addEventListener('pointerup', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(frontDoor, true);
+  if (hits.some((hit) => hit.object.userData.interactiveDoor)) {
+    doorOpen = !doorOpen;
+  }
+});
+
+const views = {
+  exterior: {
+    position: new THREE.Vector3(18, 13, 22),
+    target: new THREE.Vector3(0, 3.4, 0),
+  },
+  porch: {
+    position: new THREE.Vector3(7.5, 5.3, 13.5),
+    target: new THREE.Vector3(0.55, 2.8, 4.8),
+  },
+  garden: {
+    position: new THREE.Vector3(-15, 7.5, 16),
+    target: new THREE.Vector3(-8, 1.4, 4),
+  },
+};
+
+let cameraTransition = null;
+function transitionCamera(position, target, duration = 1400) {
+  cameraTransition = {
+    started: performance.now(),
+    duration,
+    fromPosition: camera.position.clone(),
+    toPosition: position.clone(),
+    fromTarget: controls.target.clone(),
+    toTarget: target.clone(),
+  };
+  controls.autoRotate = false;
+  document.querySelector('#auto-rotate').checked = false;
+}
+
+function activateView(name) {
+  const view = views[name];
+  if (!view) return;
+  document.querySelectorAll('.view-tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.view === name);
+  });
+  transitionCamera(view.position, view.target);
+}
+
+document.querySelectorAll('.view-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    stopGuidedTour();
+    activateView(tab.dataset.view);
+  });
+});
+
+const tourButton = document.querySelector('#tour-view');
+let tourTimer = null;
+let tourStep = 0;
+const tourNames = ['exterior', 'porch', 'garden'];
+
+function stopGuidedTour() {
+  if (tourTimer) clearTimeout(tourTimer);
+  tourTimer = null;
+  tourButton.setAttribute('aria-label', 'Start guided tour');
+  tourButton.title = 'Start guided tour';
+}
+
+tourButton.addEventListener('click', () => {
+  if (tourTimer) {
+    stopGuidedTour();
+    return;
+  }
+  tourButton.setAttribute('aria-label', 'Stop guided tour');
+  tourButton.title = 'Stop guided tour';
+  tourStep = 0;
+  const playNext = () => {
+    activateView(tourNames[tourStep]);
+    tourStep = (tourStep + 1) % tourNames.length;
+    tourTimer = setTimeout(playNext, 4200);
+  };
+  playNext();
+});
+
+const hotspotData = [
+  {
+    id: 'roof',
+    label: '01',
+    position: new THREE.Vector3(-3.7, 10.8, 0),
+    title: 'Gabled roof',
+    body: 'A steep, dark architectural roof with broad eaves and a proportioned dormer profile.',
+  },
+  {
+    id: 'porch',
+    label: '02',
+    position: new THREE.Vector3(0.55, 5.25, 6.9),
+    title: 'Covered entry',
+    body: 'A four-column porch, layered stone plinth, and sheltered landing create a welcoming arrival.',
+  },
+  {
+    id: 'facade',
+    label: '03',
+    position: new THREE.Vector3(5.9, 3.8, 1.8),
+    title: 'Textured facade',
+    body: 'Warm plaster, detailed trim, and locally weighted stone veneer provide visual depth.',
+  },
+];
+
+const hotspotsRoot = document.querySelector('#hotspots');
+const hotspotElements = hotspotData.map((item) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hotspot';
+  button.textContent = item.label;
+  button.setAttribute('aria-label', `View ${item.title}`);
+  button.addEventListener('click', () => {
+    document.querySelector('#feature-kicker').textContent = 'Architectural feature';
+    document.querySelector('#feature-title').textContent = item.title;
+    document.querySelector('#feature-body').textContent = item.body;
+    document.querySelector('#feature-card').hidden = false;
+  });
+  hotspotsRoot.append(button);
+  return { item, element: button };
+});
+
+document.querySelector('#close-feature').addEventListener('click', () => {
+  document.querySelector('#feature-card').hidden = true;
+});
+
+document.querySelector('#show-hotspots').addEventListener('change', (event) => {
+  hotspotsRoot.style.display = event.target.checked ? '' : 'none';
+});
+
+document.querySelector('#fullscreen').addEventListener('click', async () => {
+  if (!document.fullscreenElement) {
+    await document.documentElement.requestFullscreen?.();
+  } else {
+    await document.exitFullscreen?.();
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  const button = document.querySelector('#fullscreen');
+  button.setAttribute(
+    'aria-label',
+    document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'
+  );
+});
+
 function resize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
   renderer.setSize(width, height, false);
+  composer.setSize(width, height);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 }
@@ -328,6 +503,8 @@ function setTimeOfDay(night) {
   sun.intensity = night ? 0.12 : 3.2;
   sun.color.set(night ? 0x8094bd : 0xfff2d2);
   renderer.toneMappingExposure = night ? 0.78 : 1.05;
+  bloomPass.strength = night ? 0.38 : 0.12;
+  bloomPass.threshold = night ? 0.72 : 0.82;
   nightLights.forEach((light) => { light.intensity = night ? 10 : 0; });
   mats.glass.emissive = new THREE.Color(night ? 0xff9f45 : 0x000000);
   mats.glass.emissiveIntensity = night ? 0.55 : 0;
@@ -342,14 +519,59 @@ document.querySelector('#auto-rotate').addEventListener('change', (event) => {
 });
 
 document.querySelector('#reset-view').addEventListener('click', () => {
-  camera.position.copy(defaultCameraPosition);
-  controls.target.set(0, 3.4, 0);
-  controls.update();
+  stopGuidedTour();
+  document.querySelectorAll('.view-tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.view === 'exterior');
+  });
+  transitionCamera(defaultCameraPosition, new THREE.Vector3(0, 3.4, 0));
 });
 
 function animate() {
+  const now = performance.now();
+  if (cameraTransition) {
+    const progress = THREE.MathUtils.clamp(
+      (now - cameraTransition.started) / cameraTransition.duration,
+      0,
+      1
+    );
+    const eased = progress < 0.5
+      ? 4 * progress * progress * progress
+      : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+    camera.position.lerpVectors(
+      cameraTransition.fromPosition,
+      cameraTransition.toPosition,
+      eased
+    );
+    controls.target.lerpVectors(
+      cameraTransition.fromTarget,
+      cameraTransition.toTarget,
+      eased
+    );
+    if (progress >= 1) cameraTransition = null;
+  }
+
+  const desiredDoorAngle = doorOpen ? -Math.PI * 0.58 : 0;
+  frontDoor.rotation.y = THREE.MathUtils.lerp(frontDoor.rotation.y, desiredDoorAngle, 0.09);
+
+  hotspotElements.forEach(({ item, element }) => {
+    const point = item.position.clone().project(camera);
+    const visible = point.z > -1 && point.z < 1;
+    const x = (point.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-point.y * 0.5 + 0.5) * window.innerHeight;
+    element.style.left = `${x}px`;
+    element.style.top = `${y}px`;
+    element.style.opacity = visible ? '1' : '0';
+    element.style.pointerEvents = visible ? 'auto' : 'none';
+  });
+
   controls.update();
-  renderer.render(scene, camera);
+  composer.render();
   requestAnimationFrame(animate);
 }
 animate();
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    document.querySelector('#loading').classList.add('done');
+  });
+});
