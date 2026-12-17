@@ -3,98 +3,73 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#dceaf1" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23eef3f0'/%3E%3Cpath d='M17 30 32 16l15 14v18H17Z' fill='%23647f75'/%3E%3Crect x='28' y='37' width='8' height='11' fill='%23f7f4ea'/%3E%3C/svg%3E" />
-    <title>Lakeview House — 3D Model</title>
+    <meta name="theme-color" content="#091722" />
+    <meta name="description" content="IIT Bombay interactive 3D campus world" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23091722'/%3E%3Ctext x='32' y='39' text-anchor='middle' fill='%2378d9e6' font-family='Arial' font-size='20' font-weight='700'%3EIIT%3C/text%3E%3C/svg%3E" />
+    <title>IIT Bombay — Interactive 3D World</title>
   </head>
   <body>
     <main id="app">
-      <canvas id="scene" aria-label="Interactive 3D model of a modern suburban house"></canvas>
+      <canvas id="scene" aria-label="Interactive 3D map of IIT Bombay"></canvas>
 
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark">LH</span>
+      <header class="top-panel">
+        <div class="project-title">
+          <div class="brand-icon">IIT</div>
           <div>
-            <strong>Lakeview House</strong>
-            <small>Interactive 3D model</small>
+            <strong>IIT BOMBAY</strong>
+            <span>INTERACTIVE 3D WORLD <i>•</i> CAMPUS MAP OVERVIEW</span>
           </div>
         </div>
-        <div class="top-actions">
-          <button id="tour-view" class="icon-button" type="button" title="Start guided tour" aria-label="Start guided tour">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 5v14l11-7Z" />
-            </svg>
-          </button>
-          <button id="reset-view" class="icon-button" type="button" title="Reset view" aria-label="Reset view">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 11a8.1 8.1 0 0 0-15.5-3M4 4v4h4M4 13a8.1 8.1 0 0 0 15.5 3m.5 4v-4h-4" />
-            </svg>
-          </button>
-          <button id="fullscreen" class="icon-button" type="button" title="Enter fullscreen" aria-label="Enter fullscreen">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
-            </svg>
-          </button>
-        </div>
+        <nav class="mode-tabs" aria-label="Camera modes">
+          <button class="mode-tab active" data-mode="0">Overview Map</button>
+          <button class="mode-tab" data-mode="1">Walkthrough</button>
+          <button class="mode-tab" data-mode="2">Flyover Drone</button>
+          <button class="mode-tab" data-mode="3">Cutaway / Interior</button>
+        </nav>
       </header>
 
-      <aside class="panel" aria-label="Scene controls">
-        <p class="eyebrow">Scene</p>
-        <h1>Modern family home</h1>
-        <p class="description">A complete architectural concept with landscaped grounds and an inviting front porch.</p>
-
-        <div class="control-group">
-          <span>Time of day</span>
-          <div class="segmented" role="group" aria-label="Time of day">
-            <button id="day-mode" class="active" type="button" aria-pressed="true">Day</button>
-            <button id="night-mode" type="button" aria-pressed="false">Night</button>
-          </div>
+      <aside class="mini-panel" id="miniPanel">
+        <button class="collapse-map" id="collapseMap" type="button" aria-label="Collapse miniature map">−</button>
+        <h2>Miniature Map</h2>
+        <canvas id="miniMap" width="240" height="154"></canvas>
+        <div class="legend">
+          <span><i class="cyan"></i>Main Building</span>
+          <span><i class="gold"></i>Convocation Hall</span>
+          <span><i class="blue"></i>Powai Lake</span>
+          <span><i class="violet"></i>Hostels</span>
         </div>
-
-        <label class="switch-row">
-          <span>Auto rotate</span>
-          <input id="auto-rotate" type="checkbox" />
-          <span class="switch" aria-hidden="true"></span>
-        </label>
-
-        <label class="switch-row">
-          <span>Architectural labels</span>
-          <input id="show-hotspots" type="checkbox" checked />
-          <span class="switch" aria-hidden="true"></span>
-        </label>
-
-        <div class="stats">
-          <div><strong>2,480</strong><span>Sq ft</span></div>
-          <div><strong>3</strong><span>Beds</span></div>
-          <div><strong>2.5</strong><span>Baths</span></div>
+        <div class="weather">
+          <div><span id="weatherText">Clear Afternoon</span><strong id="timeText">15:30</strong></div>
+          <input id="timeSlider" type="range" min="6" max="20" value="15.5" step="0.5" aria-label="Time of day" />
         </div>
       </aside>
 
-      <nav class="view-tabs" aria-label="Guided views">
-        <button class="view-tab active" type="button" data-view="exterior">Exterior</button>
-        <button class="view-tab" type="button" data-view="porch">Porch</button>
-        <button class="view-tab" type="button" data-view="garden">Garden</button>
-      </nav>
+      <aside class="controls-panel">
+        <div class="controls-grid">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><b>Move</b></span>
+          <span><kbd>SHIFT</kbd><b>Sprint</b></span>
+          <span><kbd>V</kbd><b>Camera</b></span>
+          <span><kbd>M</kbd><b>Map</b></span>
+        </div>
+      </aside>
 
-      <div id="hotspots" aria-live="polite"></div>
-      <article id="feature-card" class="feature-card" aria-live="polite" hidden>
-        <button id="close-feature" type="button" aria-label="Close feature">×</button>
-        <p id="feature-kicker">Architectural feature</p>
-        <h2 id="feature-title"></h2>
-        <p id="feature-body"></p>
+      <aside class="status-panel">
+        <div><span>Interactive 3D Engine</span><strong>WebGL</strong></div>
+        <div><span>Rendering</span><strong>High</strong></div>
+        <div><span>Quest</span><strong>Explore Campus Landmarks (<b id="questCount">0</b>/5)</strong></div>
+      </aside>
+
+      <div id="waypoints" aria-live="polite"></div>
+      <article id="landmarkCard" class="landmark-card" aria-live="polite" hidden>
+        <button id="closeCard" type="button" aria-label="Close landmark">×</button>
+        <small>Campus landmark</small>
+        <h2 id="landmarkName"></h2>
+        <p id="landmarkText"></p>
       </article>
 
       <div id="loading" class="loading">
-        <div class="loader-mark">LH</div>
-        <span>Preparing architecture</span>
-        <div class="progress"><i></i></div>
-      </div>
-
-      <div class="hint" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M8 9V5a2 2 0 0 1 4 0v4-6a2 2 0 0 1 4 0v6-3a2 2 0 0 1 4 0v7c0 5-3 8-8 8h-1c-3 0-5-2-7-5l-2-3a2 2 0 0 1 3-2l3 3" />
-        </svg>
-        Drag to orbit
+        <div class="loader-ring">IIT</div>
+        <span>Loading campus</span>
       </div>
     </main>
 
